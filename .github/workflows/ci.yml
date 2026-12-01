@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install the pinned toolchain
+        run: rustup toolchain install  # reads rust-toolchain.toml
+      - uses: Swatinem/rust-cache@v2.9.3
+      - name: Check formatting
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Build runtime image
+        run: docker build --tag llm-service-rs:ci .
+      - name: Container contract
+        run: scripts/container-smoke.sh llm-service-rs:ci
+
+  deny:
+    # Advisories, licences, duplicate and banned crates, and sources (deny.toml).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: EmbarkStudios/cargo-deny-action@v2.1.5
+        with:
+          command: check

@@ -1,0 +1,55 @@
+[package]
+name = "llm-service-rs"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+description = "The Awesome Testing shop's LLM service: the Ollama chat, generate and tool-calling API, split out of backend-rs"
+repository = "https://github.com/slawekradzyminski/llm-service-rs"
+license = "MIT"
+publish = false
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", default-features = false, features = ["catch-panic"] }
+http-body = "1"
+http-body-util = "0.1"
+pin-project-lite = "0.2"
+serde = { version = "1", features = ["derive"] }
+# The same serde_json features as backend-rs: exact decimals, declared field order.
+serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order", "raw_value"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+rand = "0.10"
+regex = "1"
+base64 = "0.23"
+thiserror = "2"
+futures-util = { version = "0.3", default-features = false }
+unicode-general-category = "1.1.0"
+log = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+opentelemetry = "0.33"
+opentelemetry_sdk = { version = "0.33", features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["http-proto", "reqwest-blocking-client", "trace"] }
+# Ollama (streamed NDJSON) and the backend's internal API, both plain HTTP/1.1.
+reqwest = { version = "0.13", default-features = false, features = ["stream", "json", "query"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+too_many_lines = "allow"
+
+[profile.release]
+strip = true
+lto = "thin"
