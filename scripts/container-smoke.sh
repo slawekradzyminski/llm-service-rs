@@ -50,5 +50,7 @@ grep -qi '^x-frame-options: DENY' "$headers"
 grep -qi '^content-type: application/json;charset=UTF-8' "$headers"
 
 echo "- logs are ECS JSON"
-docker logs "$NAME" 2>&1 | grep -q '"ecs.version"'
+# Read the logs first: `docker logs | grep -q` fails under pipefail when grep exits early.
+logs=$(docker logs "$NAME" 2>&1)
+grep -q '"ecs":{"version"' <<<"$logs"
 echo "container smoke passed"
