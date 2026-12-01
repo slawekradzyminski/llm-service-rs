@@ -32,6 +32,20 @@ Every call carries the request's `X-Request-Id` and a child `traceparent`. A bac
 be reached while authenticating answers 503 `Database unavailable`, as the backend did when its
 database was down.
 
+## In the stack
+
+awesome-localstack runs version 1.0.0 as `llm-service` on port 4007 (not published; the gateway
+reaches it on the Compose network), and on the server one instance per site (awesome and
+aitesters), each paired with that site's backend. The course compatibility stack has no
+gateway: a pass-through nginx router on 127.0.0.1:14001 and :14002 sends the four Ollama paths
+to the site's llm-service and everything else to its backend.
+
+The service treats a request as same-origin only when its `Origin` matches the scheme, host
+and port the service itself sees, which behind the gateway is often not the browser's. So list
+every origin the frontend is served from (for example an isolated test stack on port 18081) in
+`APP_CORS_ALLOWED_ORIGIN_PATTERNS`, here as well as in the backend's; otherwise the chat
+requests get `403 Invalid CORS request`.
+
 ## Configuration
 
 The service reads the backend's variables, with the backend's profile defaults
