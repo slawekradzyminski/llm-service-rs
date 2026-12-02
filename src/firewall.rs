@@ -137,6 +137,10 @@ pub(crate) fn percent_decode(text: &str, plus_as_space: bool) -> Option<String> 
         match bytes[i] {
             b'%' => {
                 let hex = bytes.get(i + 1..i + 3)?;
+                // from_str_radix alone would accept a sign ("%+1").
+                if !hex.iter().all(u8::is_ascii_hexdigit) {
+                    return None;
+                }
                 let hex = std::str::from_utf8(hex).ok()?;
                 out.push(u8::from_str_radix(hex, 16).ok()?);
                 i += 3;
@@ -323,8 +327,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "possible bug: from_str_radix accepts a leading '+', so `%+1` decodes to U+0001 \
-                instead of failing like Tomcat's hex check"]
     fn a_signed_escape_does_not_decode() {
         assert_eq!(percent_decode("%+1", true), None);
         assert!(!query_decodes("x=%+1"));
