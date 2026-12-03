@@ -1,6 +1,6 @@
 [package]
 name = "llm-service-rs"
-version = "1.0.1"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "The Awesome Testing shop's LLM service: the Ollama chat, generate and tool-calling API, split out of backend-rs"

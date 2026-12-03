@@ -27,6 +27,14 @@ if docker run --rm "$IMAGE" >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "- refuses bug mode in production"
+if out=$(docker run --rm -e LLM_SERVICE_TOKEN=smoke-token -e APP_BUG_MODE=true \
+  -e APP_DEPLOYMENT=production "$IMAGE" 2>&1); then
+  echo "started with APP_BUG_MODE in production" >&2
+  exit 1
+fi
+grep -q 'APP_BUG_MODE must be off in production' <<<"$out"
+
 echo "- starts and becomes healthy"
 docker run -d --name "$NAME" --memory 64m -p "127.0.0.1:$PORT:4007" \
   -e LLM_SERVICE_TOKEN=smoke-token -e SPRING_PROFILES_ACTIVE=docker \

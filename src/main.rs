@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use llm_service_rs::config::Config;
-use llm_service_rs::{AppState, logging, routes, telemetry};
+use llm_service_rs::{AppState, bugs, logging, routes, telemetry};
 
 fn main() -> ExitCode {
     if std::env::args().nth(1).as_deref() == Some("healthcheck") {
@@ -20,6 +20,10 @@ fn main() -> ExitCode {
         }
     };
     logging::init(&config.logging);
+    bugs::init(config.bug_mode);
+    if config.bug_mode {
+        tracing::warn!("Bug mode is ON: planted defects are active (training only)");
+    }
     logging::install_panic_hook();
     // The OTLP exporter's blocking HTTP client must be built outside the async runtime.
     let tracer = telemetry::init(&config.tracing);

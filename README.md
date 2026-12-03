@@ -61,6 +61,11 @@ The service reads the backend's variables, with the backend's profile defaults
 | `BACKEND_BASE_URL` | `http://backend:4001` |
 | `LLM_SERVICE_TOKEN` | required |
 | `BACKEND_CONNECT_TIMEOUT` / `BACKEND_READ_TIMEOUT` | `PT2S` / `PT10S` |
+| `APP_BUG_MODE` | `false`: planted defects for manual-testing training, local stacks only |
+| `APP_DEPLOYMENT` | unset; `production` marks a production deployment |
+
+With `APP_BUG_MODE` on, the service refuses to start when `APP_DEPLOYMENT=production` or the
+`server` or `aitesters` profile is active.
 
 The image has no shell; Compose healthchecks run `["CMD", "/llm-service-rs", "healthcheck"]`
 (`GET /actuator/health` on `SERVER_PORT`).
