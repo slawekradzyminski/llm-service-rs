@@ -5,6 +5,7 @@
 
 pub(crate) mod backend;
 pub(crate) mod body;
+pub mod bugs;
 pub mod config;
 pub(crate) mod correlation;
 pub(crate) mod domain;

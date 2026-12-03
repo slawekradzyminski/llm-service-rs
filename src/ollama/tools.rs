@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 
 use crate::AppState;
 use crate::backend::ProductKey;
+use crate::bugs::Bug;
 
 use super::{ChatRequest, Lines, Upstream, chat_chunk, event, message_value, post};
 
@@ -167,6 +168,33 @@ fn bool_argument(value: Option<&Value>) -> Result<Option<bool>, String> {
     }
 }
 
+/// The `inStockOnly` filter asked of the backend.
+fn in_stock_filter(in_stock: Option<bool>) -> bool {
+    // Bug mode B50.
+    if crate::bugs::on(Bug::B50) {
+        return false;
+    }
+    in_stock == Some(true)
+}
+
+/// The page size asked of the backend.
+fn backend_limit(limit: i32) -> i32 {
+    // Bug mode B51.
+    if crate::bugs::on(Bug::B51) {
+        return limit - 1;
+    }
+    limit
+}
+
+/// The product id looked up.
+fn snapshot_id(id: i64) -> i64 {
+    // Bug mode B52.
+    if crate::bugs::on(Bug::B52) {
+        return id.wrapping_add(1);
+    }
+    id
+}
+
 /// `ProductCatalogFunctionHandler.handle` with `ProductService.listProducts`.
 async fn list_products(state: &AppState, arguments: Option<&Map<String, Value>>) -> Value {
     let argument = |name: &str| arguments.and_then(|args| args.get(name));
@@ -191,7 +219,12 @@ async fn list_products(state: &AppState, arguments: Option<&Map<String, Value>>)
         .map_or_else(String::new, |c| c.to_lowercase());
     let result = state
         .backend
-        .product_summaries(&category, in_stock == Some(true), limit, offset)
+        .product_summaries(
+            &category,
+            in_stock_filter(in_stock),
+            backend_limit(limit),
+            offset,
+        )
         .await;
     match result {
         Ok(summaries) => {
@@ -242,7 +275,7 @@ async fn product_snapshot(state: &AppState, arguments: Option<&Map<String, Value
         }
     };
     let key = if let Some(id) = id {
-        ProductKey::Id(id)
+        ProductKey::Id(snapshot_id(id))
     } else {
         let name = arguments
             .get("name")
@@ -523,6 +556,40 @@ mod tests {
             Vec::<Value>::new()
         );
         assert_eq!(tool_calls(&serde_json::json!({})), Vec::<Value>::new());
+    }
+
+    #[test]
+    fn the_backend_gets_the_arguments_as_given() {
+        assert!(in_stock_filter(Some(true)));
+        assert!(!in_stock_filter(Some(false)));
+        assert!(!in_stock_filter(None));
+        assert_eq!(backend_limit(5), 5);
+        assert_eq!(backend_limit(1), 1);
+        assert_eq!(snapshot_id(7), 7);
+    }
+
+    #[test]
+    fn bug_mode_b50_drops_the_in_stock_filter() {
+        crate::bugs::with_mode(true, || {
+            assert!(!in_stock_filter(Some(true)));
+            assert!(!in_stock_filter(None));
+        });
+    }
+
+    #[test]
+    fn bug_mode_b51_asks_for_one_product_fewer() {
+        crate::bugs::with_mode(true, || {
+            assert_eq!(backend_limit(5), 4);
+            assert_eq!(backend_limit(25), 24);
+        });
+    }
+
+    #[test]
+    fn bug_mode_b52_looks_up_the_next_id() {
+        crate::bugs::with_mode(true, || {
+            assert_eq!(snapshot_id(7), 8);
+            assert_eq!(snapshot_id(i64::MAX), i64::MIN);
+        });
     }
 
     #[test]

@@ -1,7 +1,8 @@
 //! The service's configuration: the backend-rs settings the Ollama API depends on, bound from
 //! the same environment variables, Spring profiles and defaults as backend-rs, so the same
 //! Compose environment gives both services the same behaviour. Plus the settings of its own:
-//! `SERVER_PORT` (4007), `BACKEND_BASE_URL` and `LLM_SERVICE_TOKEN`.
+//! `SERVER_PORT` (4007), `BACKEND_BASE_URL`, `LLM_SERVICE_TOKEN`, `APP_BUG_MODE` and
+//! `APP_DEPLOYMENT`.
 
 pub mod profiles;
 pub mod properties;
@@ -127,6 +128,13 @@ pub struct BackendConfig {
     pub read_timeout: Duration,
 }
 
+/// The profiles of the shared deployments (production and the ai-testers course).
+pub const SHARED_PROFILES: [&str; 2] = ["server", "aitesters"];
+
+/// The start-up refusal of bug mode in production.
+pub const BUG_MODE_IN_PRODUCTION: &str =
+    "APP_BUG_MODE must be off in production: it plants defects for training";
+
 /// The whole configuration of one start.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -138,6 +146,8 @@ pub struct Config {
     pub cors_allowed_origin_patterns: Vec<String>,
     pub ollama: OllamaConfig,
     pub backend: BackendConfig,
+    /// `APP_BUG_MODE`: the planted training defects ([`crate::bugs`]).
+    pub bug_mode: bool,
 }
 
 /// The environment variable part of a rate-limit policy name (`ollama-ip` → `OLLAMA_IP`).
@@ -173,6 +183,16 @@ impl Config {
                     )?,
                 },
             );
+        }
+        let bug_mode = p.boolean("APP_BUG_MODE", false)?;
+        if bug_mode {
+            let production = p
+                .string("APP_DEPLOYMENT", "")?
+                .trim()
+                .eq_ignore_ascii_case("production");
+            if production || SHARED_PROFILES.into_iter().any(|name| p.has_profile(name)) {
+                return Err(ConfigError(BUG_MODE_IN_PRODUCTION.into()));
+            }
         }
         let service_token = p.string("LLM_SERVICE_TOKEN", "")?;
         if service_token.trim().is_empty() {
@@ -230,6 +250,7 @@ impl Config {
                 connect_timeout: p.duration("BACKEND_CONNECT_TIMEOUT", "PT2S")?,
                 read_timeout: p.duration("BACKEND_READ_TIMEOUT", "PT10S")?,
             },
+            bug_mode,
         })
     }
 
@@ -298,6 +319,72 @@ mod tests {
         assert!(config.trusts_forwarded_headers());
         assert_eq!(config.server.port, 4100);
         assert!(config.has_profile("aitesters"));
+    }
+
+    #[test]
+    fn bug_mode_is_off_by_default_and_read_with_the_boolean_parser() {
+        assert!(!config(&[]).unwrap().bug_mode);
+        assert!(!config(&[("APP_BUG_MODE", "")]).unwrap().bug_mode);
+        assert!(!config(&[("APP_BUG_MODE", "off")]).unwrap().bug_mode);
+        for on in ["true", "ON", "yes", "1"] {
+            assert!(config(&[("APP_BUG_MODE", on)]).unwrap().bug_mode, "{on}");
+        }
+        assert!(config(&[("APP_BUG_MODE", "maybe")]).is_err());
+    }
+
+    #[test]
+    fn bug_mode_is_refused_in_production() {
+        for vars in [
+            &[("APP_BUG_MODE", "true"), ("APP_DEPLOYMENT", "production")][..],
+            &[("APP_BUG_MODE", "true"), ("APP_DEPLOYMENT", " Production ")],
+            &[
+                ("APP_BUG_MODE", "true"),
+                ("SPRING_PROFILES_ACTIVE", "server"),
+            ],
+            &[
+                ("APP_BUG_MODE", "true"),
+                ("SPRING_PROFILES_ACTIVE", "aitesters"),
+            ],
+            &[
+                ("APP_BUG_MODE", "true"),
+                ("SPRING_PROFILES_ACTIVE", "local,server"),
+            ],
+            &[
+                ("APP_BUG_MODE", "on"),
+                ("SPRING_PROFILES_ACTIVE", "docker,aitesters"),
+            ],
+        ] {
+            assert_eq!(
+                config(vars).unwrap_err().0,
+                BUG_MODE_IN_PRODUCTION,
+                "{vars:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn bug_mode_starts_outside_production() {
+        for vars in [
+            &[("APP_BUG_MODE", "true")][..],
+            &[
+                ("APP_BUG_MODE", "true"),
+                ("SPRING_PROFILES_ACTIVE", "docker"),
+            ],
+            &[
+                ("APP_BUG_MODE", "true"),
+                ("SPRING_PROFILES_ACTIVE", "local"),
+            ],
+            &[("APP_BUG_MODE", "true"), ("APP_DEPLOYMENT", "staging")],
+        ] {
+            assert!(config(vars).unwrap().bug_mode, "{vars:?}");
+        }
+        let off = config(&[
+            ("APP_BUG_MODE", "false"),
+            ("APP_DEPLOYMENT", "production"),
+            ("SPRING_PROFILES_ACTIVE", "server"),
+        ])
+        .unwrap();
+        assert!(!off.bug_mode);
     }
 
     #[test]

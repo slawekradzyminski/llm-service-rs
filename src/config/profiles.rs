@@ -33,6 +33,7 @@ pub const BASE: Layer = &[
     ("OLLAMA_BASE_URL", "http://localhost:11434"),
     ("TRACING_SAMPLING_PROBABILITY", "1.0"),
     ("TRACING_OTLP_ENDPOINT", "http://jaeger:4318/v1/traces"),
+    ("APP_BUG_MODE", "false"),
 ];
 
 const LOCAL: Layer = &[
