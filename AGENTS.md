@@ -19,7 +19,7 @@ cargo test --locked
 ```
 
 On macOS put the pinned toolchain first on `PATH`
-(`~/.rustup/toolchains/1.100-aarch64-apple-darwin/bin`). When the Dockerfile or runtime config
+(`~/.rustup/toolchains/1.101-aarch64-apple-darwin/bin`). When the Dockerfile or runtime config
 changes, also build the image and run `scripts/container-smoke.sh <image>`.
 
 ## Rules
